@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORBIT – Localise une IP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--mut:#9aa3b2;--vio:#a78bfa;--glass:#ffffff0f;--edge:#ffffff2b;--gtop:0px}
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;color:#fff;font-family:Manrope,system-ui,sans-serif;overflow-x:hidden}
+#globe{position:fixed;inset:0;width:100%;height:100%;z-index:0;cursor:grab;touch-action:none}
+#globe:active{cursor:grabbing}
+#glow{position:fixed;left:0;top:0;width:420px;height:420px;margin:-210px 0 0 -210px;border-radius:50%;background:radial-gradient(circle,#ffffff12,#0000 65%);pointer-events:none;z-index:1}
+.nav{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:22px 32px;z-index:6;pointer-events:none}
+.brand{font-family:Unbounded,sans-serif;font-weight:700;letter-spacing:.3em;font-size:.85rem;text-shadow:0 0 14px #fff}
+.ghost{pointer-events:auto;background:var(--glass);color:#fff;border:1px solid var(--edge);box-shadow:none;padding:9px 16px;font-size:.85rem;backdrop-filter:blur(12px)}
+.view{position:fixed;inset:0;z-index:3;pointer-events:none;transition:opacity .8s,transform .8s,visibility .8s}
+body.home #app,body.app #home{opacity:0;visibility:hidden}
+body.home #app{transform:translateY(24px)}body.app #home{transform:translateY(-24px)}
+body.home .ghost{opacity:0;visibility:hidden}
+#home{display:flex;flex-direction:column;align-items:center;text-align:center;padding:15vh 24px 0}
+.big{font-family:Unbounded,sans-serif;font-weight:700;font-size:clamp(3rem,11vw,9rem);letter-spacing:.08em;margin:0;line-height:1;text-shadow:0 0 30px #fff9,0 0 110px #ffffff55;animation:in 1.4s cubic-bezier(.2,.8,.2,1) both}
+@keyframes in{from{opacity:0;filter:blur(18px);transform:translateY(16px)}}
+.tag{color:var(--mut);max-width:44ch;line-height:1.55;margin:22px 0 28px;font-size:1.05rem}
+button{padding:15px 28px;border:0;border-radius:999px;background:#fff;color:#000;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 0 34px #ffffff66;transition:transform .2s,box-shadow .2s;pointer-events:auto}
+button:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 0 54px #ffffffb0}
+button:focus-visible{outline:2px solid var(--vio);outline-offset:3px}
+button:disabled{opacity:.6;cursor:wait}
+.hint{margin-top:14px;font-size:.8rem;color:#6d7686}
+#app{overflow-y:auto;padding:90px 40px 40px;display:flex;align-items:center}
+.col{pointer-events:auto;width:min(500px,100%);display:flex;flex-direction:column;gap:18px}
+h2{font-family:Unbounded,sans-serif;font-weight:700;font-size:clamp(1.5rem,2.6vw,2.2rem);line-height:1.15;margin:0;text-shadow:0 0 24px #ffffff66}
+.row{display:flex;gap:10px}
+input{flex:1;min-width:0;padding:15px 18px;border-radius:14px;border:1px solid var(--edge);background:var(--glass);color:#fff;font:inherit;font-size:1.02rem;backdrop-filter:blur(14px);transition:box-shadow .25s,border-color .25s}
+input:focus{outline:0;border-color:#fff;box-shadow:0 0 0 1px #fff,0 0 28px #ffffff40}
+.row button{border-radius:14px;padding:15px 22px}
+#msg{min-height:1.2em;color:#ff9db8;font-size:.92rem}
+#res{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.cell{padding:12px 14px;border:1px solid var(--edge);border-radius:14px;background:#0008;backdrop-filter:blur(14px);animation:in .6s both}
+.cell small{display:block;color:var(--mut);font-size:.74rem;margin-bottom:3px}
+.cell b{overflow-wrap:anywhere}
+.ai{position:fixed;right:20px;bottom:20px;width:340px;max-width:calc(100vw - 24px);z-index:7;border:1px solid var(--edge);border-radius:20px;background:#07080dcc;backdrop-filter:blur(18px);padding:12px 14px 14px;box-shadow:0 0 50px #a78bfa22}
+.hd{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--mut);cursor:pointer;user-select:none}
+.hd i{margin-left:auto;font-style:normal;font-size:1.1rem}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--vio);box-shadow:0 0 10px var(--vio)}
+#flow{width:100%;height:92px;display:block}
+#say{min-height:3.4em;line-height:1.5;font-size:.93rem;margin:2px 0 10px}
+.ai .row input{padding:10px 13px;font-size:.9rem}.ai .row button{padding:10px 15px;border-radius:12px}
+.ai.min .bd{display:none}
+button.ic{background:none;border:0;box-shadow:none;color:#fff;padding:5px;border-radius:8px;display:grid;place-items:center;margin-left:auto;opacity:.5}
+button.ic.on{opacity:1;filter:drop-shadow(0 0 6px #a78bfa)}
+.hd i{margin-left:4px}
+.ai .row .mic{padding:10px 12px;border-radius:12px;background:var(--glass);color:#fff;border:1px solid var(--edge);box-shadow:none;display:grid;place-items:center}
+.ai .row .mic.on{background:#ff3d7f;border-color:#ff3d7f;box-shadow:0 0 22px #ff3d7f99;animation:rec 1s infinite alternate}
+@keyframes rec{to{box-shadow:0 0 6px #ff3d7f55}}
+@media(max-width:900px){.nav{padding:16px 20px}#app{padding:var(--gtop) 20px 130px;align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){.big,.cell{animation:none}}
+</style>
+</head>
+<body class="home">
+<canvas id="globe"></canvas>
+<div id="glow"></div>
+
+<header class="nav"><div class="brand">ORBIT</div><button class="ghost" id="back">Accueil</button></header>
+
+<section id="home" class="view">
+  <h1 class="big">ORBIT</h1>
+  <p class="tag">Localise n’importe quelle adresse IP sur une vue satellite de la Terre.</p>
+  <button id="start">Commencer</button>
+</section>
+
+<section id="app" class="view">
+  <div class="col">
+    <h2>Localise une IP</h2>
+    <div class="row"><input id="ip" placeholder="8.8.8.8 (vide = ta propre IP)" autocomplete="off" aria-label="Adresse IP"><button id="go">Localiser</button></div>
+    <div id="msg" role="status"></div>
+    <div id="res"></div>
+  </div>
+</section>
+
+<aside class="ai" id="ai">
+  <div class="hd" id="aihd"><span class="dot"></span>ORB · assistant<button class="ic" id="vo" title="Voix d’ORB" aria-label="Activer ou couper la voix d’ORB"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button><i id="mi">–</i></div>
+  <div class="bd">
+    <canvas id="flow" width="560" height="92"></canvas>
+    <div id="say"></div>
+    <div class="row"><input id="q" placeholder="Parle à ORB…" autocomplete="off" aria-label="Message pour ORB"><button class="mic" id="mic" title="Parler à ORB" aria-label="Parler à ORB avec le micro"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="send">Envoyer</button></div>
+  </div>
+</aside>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const mouse={x:.5,y:.5};
+addEventListener('pointermove',e=>{mouse.x=e.clientX/innerWidth;mouse.y=e.clientY/innerHeight;$('#glow').style.transform=`translate(${e.clientX}px,${e.clientY}px)`});
+
+/* ---------- vues ---------- */
+let view='home';
+function setView(v){view=v;document.body.className=v;if(v==='app')say("Tape une adresse IP, je te montre où elle se trouve.");else say("Bienvenue sur ORBIT. Clique sur Commencer.")}
+$('#start').onclick=()=>setView('app');$('#back').onclick=()=>setView('home');
+
+/* ---------- GLOBE ---------- */
+const cv=$('#globe'),ctx=cv.getContext('2d'),DPR=Math.min(devicePixelRatio||1,2);
+let W=innerWidth,H=innerHeight;
+const rot=[-10,-20];let dragging=false,flying=false,dots=[];
+const S={cx:W/2,cy:H*1.2,R:W*.55};
+const CITIES=[[2.35,48.85],[-74,40.7],[139.7,35.7],[151.2,-33.9],[-46.6,-23.5],[18.4,-33.9],[55.3,25.2],[-0.1,51.5],[77.2,28.6],[-118.2,34.1],[31.2,30],[37.6,55.8]];
+let pin=null,arcs=[],pulses=[];
+function size(){W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;
+  document.documentElement.style.setProperty('--gtop',W<900?(2*Math.min(W*.36,H*.2)+90)+'px':'0px')}
+addEventListener('resize',size);size();
+function targets(){
+  if(view==='home'){const R=Math.min(W*.55,H*1.1);return{R,cx:W/2,cy:H*.62+R}}
+  if(W<900){const R=Math.min(W*.36,H*.2);return{R,cx:W/2,cy:R+64}}
+  const R=Math.min(H*.36,W*.27);return{R,cx:W*.7,cy:H/2}
+}
+
+/* texture satellite (NASA Blue Marble), rendue pixel par pixel */
+const TEX_URLS=['earth.jpg',
+ 'https://raw.githubusercontent.com/vasturiano/three-globe/master/example/img/earth-blue-marble.jpg',
+ 'https://cdn.jsdelivr.net/gh/vasturiano/three-globe@master/example/img/earth-blue-marble.jpg',
+ 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_atmos_2048.jpg',
+ 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/textures/planets/earth_atmos_2048.jpg',
+ 'https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg'],TW=2048,TH=1024,N=420;
+let tex=null;
+const tc=document.createElement('canvas');tc.width=tc.height=N;
+const tx=tc.getContext('2d'),imgData=tx.createImageData(N,N),buf=imgData.data;
+const nxA=[],nyA=[],nzA=[],iA=[];
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){const nx=(x+.5-N/2)/(N/2),ny=-(y+.5-N/2)/(N/2),d=nx*nx+ny*ny;
+  if(d<1){iA.push((y*N+x)*4);nxA.push(nx);nyA.push(ny);nzA.push(Math.sqrt(1-d))}}
+const NX=Float32Array.from(nxA),NY=Float32Array.from(nyA),NZ=Float32Array.from(nzA),NI=Int32Array.from(iA);
+for(let i=3;i<buf.length;i+=4)buf[i]=0;
+function loadDots(){fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json').then(r=>r.json()).then(t=>{
+  const o=document.createElement('canvas');o.width=720;o.height=360;const c=o.getContext('2d');
+  c.fillStyle='#fff';c.beginPath();d3.geoPath(d3.geoEquirectangular().fitSize([720,360],{type:'Sphere'}),c)(topojson.feature(t,t.objects.land));c.fill();
+  const d=c.getImageData(0,0,720,360).data;
+  for(let lat=-84;lat<=84;lat+=2.3){const st=2.3/Math.cos(lat*Math.PI/180);
+    for(let lon=-180;lon<180;lon+=st){const x=((lon+180)/360*720)|0,y=((90-lat)/180*360)|0;if(d[(y*720+x)*4+3]>128)dots.push([lon,lat])}}}).catch(()=>{})}
+function tryTex(i){
+  if(i>=TEX_URLS.length){loadDots();return}
+  const im=new Image();im.crossOrigin='anonymous';
+  im.onload=()=>{try{const c=document.createElement('canvas');c.width=TW;c.height=TH;const x=c.getContext('2d');x.drawImage(im,0,0,TW,TH);tex=x.getImageData(0,0,TW,TH).data}catch(e){tryTex(i+1)}};
+  im.onerror=()=>tryTex(i+1);im.src=TEX_URLS[i];
+}
+tryTex(0);
+
+function renderTex(){
+  const l0=rot[0]*Math.PI/180,f0=rot[1]*Math.PI/180,cD=Math.cos(f0),sD=Math.sin(f0),P2=Math.PI*2;
+  for(let k=0;k<NI.length;k++){
+    const X=NX[k],Y=NY[k],Z=NZ[k],x=Z*cD+Y*sD,z=Y*cD-Z*sD;
+    let u=(Math.atan2(X,x)-l0)/P2+.5;u-=Math.floor(u);
+    let ty=((.5-Math.asin(z)/Math.PI)*TH)|0;if(ty>=TH)ty=TH-1;if(ty<0)ty=0;
+    const j=(ty*TW+((u*TW)|0))*4,
+      sh=.3+.7*Math.max(0,Math.min(1,(X*-.45+Y*.5+Z*.74+.15)/.9)),rim=Math.pow(1-Z,3),o=NI[k];
+    buf[o]=tex[j]*sh+rim*70;buf[o+1]=tex[j+1]*sh+rim*125;buf[o+2]=tex[j+2]*sh+rim*170;buf[o+3]=255;
+  }
+  tx.putImageData(imgData,0,0);
+}
+
+let rotFn=d3.geoRotation(rot),CX=S.cx,CY=S.cy,RR=S.R;
+function P(ll,h=1){const [l,p]=rotFn(ll).map(v=>v*Math.PI/180),cp=Math.cos(p);return[CX+RR*h*cp*Math.sin(l),CY-RR*h*Math.sin(p),cp*Math.cos(l)]}
+function addArc(a,b){arcs.push({a,b,t:0,i:d3.geoInterpolate(a,b),big:Math.min(.35,d3.geoDistance(a,b)*.22)})}
+function addPulse(ll){pulses.push({ll,t:0})}
+
+let last=performance.now(),acc=0,fr=0;
+function frame(now){
+  const dt=Math.min(now-last,50);last=now;fr++;
+  const T=targets();for(const k of['cx','cy','R'])S[k]+=(T[k]-S[k])*.07;
+  CX=S.cx+(mouse.x-.5)*16;CY=S.cy+(mouse.y-.5)*10;RR=S.R;
+  if(!dragging&&!flying){if(!RM)rot[0]-=dt*.006;rot[1]+=((-20+(mouse.y-.5)*-22)-rot[1])*.02}
+  rotFn=d3.geoRotation(rot);
+  acc+=dt;if(acc>1500&&!RM){acc=0;const a=CITIES[Math.random()*CITIES.length|0],b=CITIES[Math.random()*CITIES.length|0];if(a!==b){addArc(a,b);addPulse(a)}}
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
+  const cx=CX,cy=CY,R=RR;
+  let g=ctx.createRadialGradient(cx,cy,R*.97,cx,cy,R*1.28);g.addColorStop(0,'rgba(140,190,255,.45)');g.addColorStop(.2,'rgba(120,160,255,.14)');g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R*1.28,0,7);ctx.fill();
+  if(tex){if(fr%2===0)renderTex();ctx.imageSmoothingQuality='high';ctx.drawImage(tc,cx-R,cy-R,2*R,2*R)}
+  else{
+    g=ctx.createRadialGradient(cx-R*.35,cy-R*.4,R*.1,cx,cy,R);g.addColorStop(0,'#1d2230');g.addColorStop(.6,'#07080c');g.addColorStop(1,'#000');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.fill();
+    for(const d of dots){const [x,y,z]=P(d);if(z>0){ctx.fillStyle=`rgba(255,255,255,${.12+.88*Math.pow(z,.8)})`;const s=.7+z*1.1;ctx.fillRect(x-s/2,y-s/2,s,s)}}
+  }
+  ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.stroke();
+  ctx.lineWidth=1.5;pulses=pulses.filter(p=>p.t<1);
+  for(const p of pulses){p.t+=dt/1800;const [x,y,z]=P(p.ll);if(z>0){ctx.strokeStyle=`rgba(255,255,255,${(1-p.t)*.9})`;ctx.beginPath();ctx.arc(x,y,3+p.t*22,0,7);ctx.stroke()}}
+  ctx.lineWidth=1.8;ctx.shadowColor='#fff';ctx.shadowBlur=10;arcs=arcs.filter(a=>a.t<1.5);
+  for(const a of arcs){a.t+=dt/2600;const head=Math.min(a.t,1),tail=Math.max(0,a.t-.5);ctx.beginPath();let on=false;
+    for(let k=tail;k<=head;k+=.02){const [x,y,z]=P(a.i(k),1+a.big*Math.sin(Math.PI*k));if(z>-.05){on?ctx.lineTo(x,y):ctx.moveTo(x,y);on=true}else on=false}
+    ctx.strokeStyle='rgba(255,255,255,.9)';ctx.stroke();if(a.t>=1&&!a.done){a.done=1;addPulse(a.b)}}
+  ctx.shadowBlur=0;
+  if(pin){const [x,y,z]=P(pin);if(z>0){const k=(now/900)%1;ctx.strokeStyle=`rgba(255,255,255,${1-k})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,6+k*30,0,7);ctx.stroke();
+    ctx.shadowColor='#fff';ctx.shadowBlur=24;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();ctx.fillStyle='#ff3d7f';ctx.beginPath();ctx.arc(x,y,2.4,0,7);ctx.fill();ctx.shadowBlur=0}}
+  for(const [i,sp,inc] of[[1.28,.0006,.45],[1.42,-.0004,1.1]]){
+    ctx.strokeStyle='rgba(255,255,255,.1)';ctx.lineWidth=1;ctx.beginPath();
+    for(let a=0;a<=6.3;a+=.1){const x=cx+R*i*Math.cos(a),y=cy+R*i*Math.sin(a)*Math.sin(inc);a?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();
+    const a=now*sp*3,x=cx+R*i*Math.cos(a),y=cy+R*i*Math.sin(a)*Math.sin(inc);
+    if(!(Math.sin(a)<0&&Math.hypot(x-cx,y-cy)<R)){ctx.shadowColor='#fff';ctx.shadowBlur=14;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,2.6,0,7);ctx.fill();ctx.shadowBlur=0}}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+d3.select(cv).call(d3.drag().on('start',()=>dragging=true).on('end',()=>dragging=false).on('drag',e=>{rot[0]+=e.dx*.35;rot[1]=Math.max(-80,Math.min(80,rot[1]-e.dy*.35))}));
+function flyTo(lon,lat){flying=true;const a=[rot[0],rot[1]],b=[-lon,-lat],dl=((b[0]-a[0]+540)%360)-180;
+  d3.transition().duration(2200).ease(d3.easeCubicInOut).tween('r',()=>t=>{rot[0]=a[0]+dl*t;rot[1]=a[1]+(b[1]-a[1])*t}).on('end',()=>flying=false).on('interrupt',()=>flying=false)}
+
+/* ---------- ORB : flux lumineux ---------- */
+const fc=$('#flow'),fx=fc.getContext('2d');let energy=0,typing=false,ttsOn=false,listening=false,voiceOn=false,thinking=false,busy=false,warned=false;const chat=[];
+function flow(t){
+  const w=fc.width,h=fc.height;fx.clearRect(0,0,w,h);fx.globalCompositeOperation='lighter';
+  energy*=.93;const e=Math.max((typing||ttsOn||listening||thinking)?.35:.12,energy);
+  for(let i=0;i<7;i++){fx.beginPath();
+    for(let x=0;x<=w;x+=4){const env=Math.pow(Math.sin(Math.PI*x/w),2),amp=h*.17*(.5+e*1.7)*env;
+      const y=h/2+Math.sin(x*.016+t*.0015*(1+i*.15)+i*1.3)*amp+Math.sin(x*.043-t*.0021+i*2.1)*amp*.45*(1+e);x?fx.lineTo(x,y):fx.moveTo(x,y)}
+    const col=i%3===0?'167,139,250':'255,255,255';
+    fx.strokeStyle=`rgba(${col},${.2+e*.4})`;fx.lineWidth=1.4;fx.shadowColor=`rgb(${col})`;fx.shadowBlur=10+e*14;fx.stroke()}
+  fx.globalCompositeOperation='source-over';fx.shadowBlur=0;requestAnimationFrame(flow)}
+requestAnimationFrame(flow);
+let token=0;
+async function say(text){const my=++token,box=$('#say');box.textContent='';typing=true;ttsOn=false;
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  if(voiceOn&&window.speechSynthesis){
+    const u=new SpeechSynthesisUtterance(text);u.lang='fr-FR';u.rate=1.03;ttsOn=true;
+    u.onboundary=()=>{energy=Math.min(1,energy+.5)};
+    u.onend=u.onerror=()=>{if(my===token)ttsOn=false};
+    speechSynthesis.speak(u)}
+  for(const ch of text){if(my!==token)return;box.textContent+=ch;energy=Math.min(1,energy+(ch===' '?.1:.4));await new Promise(r=>setTimeout(r,ch==='.'||ch===','?140:24))}
+  if(my===token)typing=false}
+function brain(q){q=q.toLowerCase();
+  if(/salut|bonjour|hello|coucou/.test(q))return"Salut. Donne-moi une adresse IP et je te montre où elle se trouve.";
+  if(/vpn|proxy|tor/.test(q))return"Avec un VPN, l’IP affichée est celle du serveur du VPN, pas la tienne. Le point sur la Terre peut être très loin de la vraie personne.";
+  if(/précis|exact|adresse|maison|rue/.test(q))return"Une IP donne la ville ou la région du fournisseur d’accès, rarement mieux. Impossible de retrouver une maison avec ça.";
+  if(/c.?est quoi|qu.?est.?ce|ip\b/.test(q))return"Une IP est le numéro d’identité d’un appareil sur internet. Les fournisseurs se les répartissent par zone, c’est ce qui permet de les situer.";
+  if(/qui es|ton nom|t.?es qui/.test(q))return"Je suis ORB, le flux de lumière de ce site. Je commente ce que tu trouves.";
+  return"Demande-moi ce qu’est une IP, la précision de la carte ou les VPN. Ou tape une IP dans le champ.";}
+function ask(){const v=$('#q').value.trim();if(!v)return;$('#q').value='';
+  const m=v.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/);
+  if(m){if(view!=='app')setView('app');ipEl.value=m[0];locate();return}
+  chatAI(v)}
+async function chatAI(v){
+  if(busy)return;busy=true;thinking=true;
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  token++;typing=false;ttsOn=false;$('#say').textContent='…';
+  chat.push({role:'user',content:v.slice(0,400)});if(chat.length>20)chat.splice(0,chat.length-20);
+  try{
+    const r=await fetch('/.netlify/functions/orb',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:chat.slice(-8)})});
+    if(r.status===429){chat.pop();thinking=false;busy=false;say("Doucement, je reprends mon souffle. Réessaie dans quelques secondes.");return}
+    const d=await r.json();
+    if(!r.ok||!d.reply)throw new Error(d.error||('http '+r.status));
+    chat.push({role:'assistant',content:d.reply});thinking=false;busy=false;say(d.reply);
+  }catch(e){
+    chat.pop();thinking=false;busy=false;
+    say((warned?'':"Je ne suis pas encore relié à mon cerveau en ligne, alors je réponds en mode simple. ")+brain(v));warned=true;
+  }
+}
+$('#send').onclick=ask;$('#q').addEventListener('keydown',e=>{if(e.key==='Enter')ask()});
+
+/* ---------- Voix : micro + ORB qui parle ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$('#mic'),vo=$('#vo');let rec=null;
+function stopListen(){listening=false;mic.classList.remove('on');$('#q').placeholder='Parle à ORB…'}
+if(SR){
+  rec=new SR();rec.lang='fr-FR';rec.interimResults=false;rec.maxAlternatives=1;
+  rec.onresult=e=>{$('#q').value=e.results[0][0].transcript;ask()};
+  rec.onend=stopListen;
+  rec.onerror=e=>{stopListen();if(e.error==='not-allowed'||e.error==='service-not-allowed')say("Je n’ai pas accès au micro. Autorise-le dans ton navigateur puis réessaie.");else if(e.error!=='no-speech'&&e.error!=='aborted')say("Je n’ai pas bien entendu. Réessaie.")}
+}
+mic.onclick=()=>{
+  if(!rec){say("Ton navigateur ne gère pas la reconnaissance vocale. Essaie avec Chrome, Edge ou Safari.");return}
+  if(listening){rec.stop();return}
+  voiceOn=true;vo.classList.add('on');
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  try{rec.start();listening=true;mic.classList.add('on');$('#q').placeholder='Je t’écoute…'}catch(e){}
+};
+vo.classList.toggle('on',voiceOn);
+vo.onclick=ev=>{ev.stopPropagation();voiceOn=!voiceOn;vo.classList.toggle('on',voiceOn);
+  if(!voiceOn&&window.speechSynthesis){speechSynthesis.cancel();ttsOn=false}
+  else say("Ma voix est activée.")};
+$('#aihd').onclick=()=>{const a=$('#ai').classList.toggle('min');$('#mi').textContent=a?'+':'–'};
+setTimeout(()=>say("Bienvenue sur ORBIT. Clique sur Commencer."),900);
+
+/* ---------- Localisation ---------- */
+const ipEl=$('#ip'),btn=$('#go'),msg=$('#msg'),res=$('#res');
+async function locate(){
+  msg.textContent='';res.innerHTML='';btn.disabled=true;
+  try{
+    const d=await(await fetch('https://ipwho.is/'+encodeURIComponent(ipEl.value.trim()))).json();
+    if(!d.success){msg.textContent=/invalid/i.test(d.message||'')?"Cette adresse IP n’est pas valide.":"Position introuvable pour cette adresse.";say("Je ne trouve rien pour cette adresse. Vérifie qu’elle est bien écrite, par exemple 8.8.8.8.");return}
+    const old=pin;pin=[d.longitude,d.latitude];if(old)addArc(old,pin);addPulse(pin);flyTo(d.longitude,d.latitude);
+    [['IP',d.ip],['Pays',d.country],['Région',d.region],['Ville',d.city],['Fournisseur',d.connection&&d.connection.isp],['Fuseau',d.timezone&&d.timezone.id]].filter(r=>r[1]).forEach((r,i)=>{
+      const c=document.createElement('div');c.className='cell';c.style.animationDelay=i*70+'ms';const s=document.createElement('small');s.textContent=r[0];const b=document.createElement('b');b.textContent=r[1];c.append(s,b);res.append(c)});
+    say(`Trouvé : ${d.city||d.region||'zone inconnue'}, ${d.country}. Fournisseur : ${(d.connection&&d.connection.isp)||'inconnu'}. La position reste approximative.`);
+  }catch(e){msg.textContent="Connexion impossible. Vérifie ta connexion internet.";say("Je n’arrive pas à joindre le service de localisation.")}
+  finally{btn.disabled=false}
+}
+btn.onclick=locate;ipEl.addEventListener('keydown',e=>{if(e.key==='Enter')locate()});
+</script>
+</body>
+</html>
